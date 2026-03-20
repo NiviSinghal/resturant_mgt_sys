@@ -1,0 +1,49 @@
+<?php
+session_start();
+if (!isset($_SESSION['adminloggedin'])) {
+    header("Location: ../login.php");
+    exit();
+}
+include 'db_connection.php';
+
+$search = '';
+if (isset($_POST['search'])) {
+    $search = $conn->real_escape_string($_POST['search']);
+}
+
+// Check if user_id column exists to keep compatibility across DB versions
+$colCheck = $conn->query("SHOW COLUMNS FROM users LIKE 'user_id'");
+$hasUserId = $colCheck && $colCheck->num_rows > 0;
+
+$sql = "SELECT * FROM users";
+if (!empty($search)) {
+    $sql .= " WHERE email LIKE '%$search%' OR firstName LIKE '%$search%' OR lastName LIKE '%$search%'";
+}
+$sql .= $hasUserId ? " ORDER BY user_id ASC" : " ORDER BY dateCreated ASC";
+
+$result = $conn->query($sql);
+
+if ($result && $result->num_rows > 0) {
+    $counter = 1;
+    while ($row = $result->fetch_assoc()) {
+        $idCell = $hasUserId ? $row['user_id'] : $counter;
+        echo "<tr>
+                <td>{$idCell}</td>
+                <td>{$row['dateCreated']}</td>
+                <td>{$row['email']}</td>
+                <td>{$row['firstName']}</td>
+                <td>{$row['lastName']}</td>
+                <td>{$row['contact']}</td>
+                <td>
+                    <button id='editbtn' onclick='openEditUserModal(this)' data-email='{$row['email']}' data-firstname='{$row['firstName']}' data-lastname='{$row['lastName']}' data-contact='{$row['contact']}' data-password=''><i class='fas fa-edit'></i></button>
+                    <button id='deletebtn' onclick=\"deleteItem('{$row['email']}')\"><i class='fas fa-trash'></i></button>
+                </td>
+              </tr>";
+        $counter++;
+    }
+} else {
+    echo "<tr><td colspan='7' style='text-align: center;'>No Users Found</td></tr>";
+}
+
+$conn->close();
+?>
